@@ -102,6 +102,10 @@ private struct ControlPanel: View {
 
             Divider()
 
+            TargetSizeSection()
+
+            Divider()
+
             ResultView()
 
             Spacer()
@@ -130,6 +134,61 @@ private struct ControlPanel: View {
     }
 }
 
+private struct TargetSizeSection: View {
+    @Environment(CompressorModel.self) private var model
+    @State private var customMegabytes: Double?
+
+    private let presets: [(megabytes: Double, help: String)] = [
+        (2, "Űrlapok, hivatali feltöltések"),
+        (5, "Webes feltöltés"),
+        (10, "E-mail melléklet"),
+        (25, "Gmail mellékletkorlát"),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Célméret")
+                .font(.headline)
+
+            HStack(spacing: 6) {
+                ForEach(presets, id: \.megabytes) { preset in
+                    Button("\(Int(preset.megabytes)) MB") {
+                        model.compress(toTargetMegabytes: preset.megabytes)
+                    }
+                    .help(preset.help)
+                    .disabled(!isUseful(preset.megabytes))
+                }
+            }
+            .controlSize(.small)
+
+            HStack(spacing: 6) {
+                TextField("pl. 3,5", value: $customMegabytes, format: .number)
+                    .frame(width: 64)
+                    .multilineTextAlignment(.trailing)
+                    .onSubmit(runCustom)
+                Text("MB")
+                Button("Keresés", action: runCustom)
+                    .disabled((customMegabytes ?? 0) <= 0)
+            }
+            .controlSize(.small)
+
+            Text("A legjobb minőséget keresi, ami még belefér.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Csak akkor érdemes, ha a cél kisebb az eredeti fájlnál.
+    private func isUseful(_ megabytes: Double) -> Bool {
+        Int64(megabytes * 1_000_000) < model.originalSize
+    }
+
+    private func runCustom() {
+        guard let customMegabytes, customMegabytes > 0 else { return }
+        model.compress(toTargetMegabytes: customMegabytes)
+    }
+}
+
 private struct ResultView: View {
     @Environment(CompressorModel.self) private var model
 
@@ -141,7 +200,7 @@ private struct ResultView: View {
         case .working:
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Tömörítés…").foregroundStyle(.secondary)
+                Text(model.progressText ?? "Tömörítés…").foregroundStyle(.secondary)
             }
 
         case .failed(let message):
@@ -159,6 +218,18 @@ private struct ResultView: View {
                             .font(.title3.weight(.semibold))
                             .foregroundStyle(.green)
                             .monospacedDigit()
+                    }
+                }
+                if let note = model.targetNote {
+                    let target = note.target.formatted(.byteCount(style: .file))
+                    if note.reached {
+                        Label("Célméret teljesítve: legfeljebb \(target)", systemImage: "checkmark.circle")
+                            .font(.callout)
+                            .foregroundStyle(.green)
+                    } else {
+                        Label("Ennél kisebbre nem tömöríthető (célméret: \(target))", systemImage: "exclamationmark.triangle")
+                            .font(.callout)
+                            .foregroundStyle(.orange)
                     }
                 }
                 if result.size >= model.originalSize {

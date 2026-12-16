@@ -9,10 +9,10 @@ struct PDFPresApp: App {
         Window("PDF Prés", id: "main") {
             ContentView()
                 .environment(model)
-                .frame(minWidth: 720, minHeight: 500)
+                .frame(minWidth: 720, minHeight: 600)
                 .onAppear { appDelegate.model = model }
         }
-        .defaultSize(width: 900, height: 620)
+        .defaultSize(width: 920, height: 680)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Megnyitás…") { model.presentOpenPanel() }

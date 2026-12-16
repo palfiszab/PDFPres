@@ -19,7 +19,8 @@ A projekt helyi aláírást használ (Sign to Run Locally), így fejlesztői fi�
 
 1. Húzz egy PDF-et az ablakba (vagy a Dock ikonra), esetleg használd a ⌘O-t.
 2. A csúszkával válaszd ki a méret és a minőség arányát. Az eredmény mérete és az előnézet automatikusan frissül.
-3. Mentsd el a ⌘S-sel vagy a **Mentés…** gombbal.
+3. Vagy adj meg **célméretet**: kattints a 2 / 5 / 10 / 25 MB gombok egyikére, vagy írj be egy saját értéket. Az app megkeresi a legjobb minőséget, ami még belefér, és a csúszkát is oda állítja. Ha a cél nem érhető el, a legkisebb elérhető változatot mutatja, és ezt jelzi is.
+4. Mentsd el a ⌘S-sel vagy a **Mentés…** gombbal.
 
 ## Hogyan tömörít?
 
@@ -35,6 +36,8 @@ Két módszert próbál ki, és a jobbat tartja meg:
 
 - **A)** PDFKit újraírás: megmaradnak a linkek, könyvjelzők és űrlapmezők.
 - **B)** Oldalankénti újrarajzolás: csak akkor fut, ha az A) nem hoz legalább 10% csökkenést. Ilyenkor a linkek és könyvjelzők elveszhetnek, ezt az app jelzi.
+
+A célméret-keresés először a legjobb, majd a legkisebb beállítást próbálja ki, utána felezéses kereséssel legfeljebb 5 további lépésben közelít. Nagy fájloknál ez néhány másodpercig is eltarthat.
 
 Ha a PDF már tömör, és egyik módszer sem kisebb az eredetinél, a mentés le van tiltva.
 
