@@ -3,44 +3,43 @@ import SwiftUI
 @main
 struct PDFPresApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var model = CompressorModel()
+    @State private var app = AppModel()
 
     var body: some Scene {
         Window("PDF Prés", id: "main") {
             ContentView()
-                .environment(model)
-                .frame(minWidth: 720, minHeight: 600)
-                .onAppear { appDelegate.model = model }
+                .environment(app)
+                .frame(minWidth: 760, minHeight: 640)
+                .onAppear { appDelegate.app = app }
         }
-        .defaultSize(width: 920, height: 680)
+        .defaultSize(width: 960, height: 720)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Megnyitás…") { model.presentOpenPanel() }
+                Button("Megnyitás…") { app.presentOpenPanel() }
                     .keyboardShortcut("o")
             }
             CommandGroup(replacing: .saveItem) {
-                Button("Mentés…") { model.presentSavePanel() }
+                Button(app.batch == nil ? "Mentés…" : "Mind mentése…") { app.save() }
                     .keyboardShortcut("s")
-                    .disabled(!model.canSave)
+                    .disabled(!app.canSave)
             }
         }
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    weak var model: CompressorModel?
+    weak var app: AppModel?
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        MainActor.assumeIsolated { model?.cleanUpOnQuit() }
+        MainActor.assumeIsolated { app?.cleanUpOnQuit() }
     }
 
-    /// PDF ráejtése a Dock ikonra.
+    /// PDF-ek ráejtése a Dock ikonra.
     func application(_ application: NSApplication, open urls: [URL]) {
-        guard let url = urls.first else { return }
-        MainActor.assumeIsolated { model?.load(url) }
+        MainActor.assumeIsolated { app?.open(urls) }
     }
 }

@@ -1,0 +1,261 @@
+import AppKit
+import SwiftUI
+
+/// Több fájl egyszerre: bal oldalon a beállítások, jobb oldalon a lista.
+struct BatchView: View {
+    var body: some View {
+        HSplitView {
+            BatchControlPanel()
+                .frame(minWidth: 290, idealWidth: 310, maxWidth: 380)
+            BatchTable()
+                .frame(minWidth: 420)
+        }
+    }
+}
+
+// MARK: - Beállítások
+
+private struct BatchControlPanel: View {
+    @Environment(AppModel.self) private var app
+    @Environment(BatchModel.self) private var batch
+
+    var body: some View {
+        @Bindable var batch = batch
+
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(batch.items.count) PDF")
+                    .font(.headline)
+                Text("Összesen \(batch.totalOriginal.formatted(.byteCount(style: .file)))")
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 10) {
+                Picker("Beállítás", selection: $batch.mode) {
+                    ForEach(BatchModel.Mode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+
+                switch batch.mode {
+                case .quality:
+                    Slider(value: $batch.level, in: 0...1) {
+                        EmptyView()
+                    } minimumValueLabel: {
+                        Image(systemName: "doc.zipper").help("Legkisebb fájl")
+                    } maximumValueLabel: {
+                        Image(systemName: "photo").help("Legjobb minőség")
+                    }
+                    HStack {
+                        Text("Kisebb fájl")
+                        Spacer()
+                        Text("Jobb minőség")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    Text("JPEG minőség \(Int(batch.settings.jpegQuality * 100))% · képek legfeljebb \(batch.settings.maxImagePixels) px")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+
+                case .target:
+                    TargetPresetGrid(selected: batch.targetMegabytes, action: { megabytes in
+                        batch.targetMegabytes = megabytes
+                    })
+                    CustomTargetField(buttonTitle: "Beállít") { megabytes in
+                        batch.targetMegabytes = megabytes
+                    }
+                    Text("Fájlonként legfeljebb \(TargetPresets.bytes(batch.targetMegabytes).formatted(.byteCount(style: .file))), a lehető legjobb minőségben.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Divider()
+
+            runSection
+
+            Spacer()
+
+            HStack {
+                Button("Vissza") { app.closeBatch() }
+                    .help("Lista bezárása")
+                Button("Hozzáadás…") { app.presentOpenPanel() }
+                    .disabled(batch.isRunning)
+                Spacer()
+                Button("Mind mentése…") { batch.presentSaveAllPanel() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!app.canSave)
+            }
+        }
+        .padding(20)
+    }
+
+    @ViewBuilder
+    private var runSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if batch.isRunning {
+                ProgressView(value: Double(batch.finishedCount), total: Double(max(batch.items.count, 1))) {
+                    Text("Tömörítés… \(batch.finishedCount) / \(batch.items.count)")
+                        .monospacedDigit()
+                }
+                Button("Leállítás") { batch.cancel() }
+            } else {
+                Button {
+                    batch.start()
+                } label: {
+                    Label(batch.hasResults ? "Újratömörítés" : "Tömörítés indítása", systemImage: "play.fill")
+                }
+                .controlSize(.large)
+                .disabled(batch.items.isEmpty)
+            }
+
+            if batch.isStale, !batch.isRunning {
+                Label("A beállítás vagy a lista változott. Indítsd újra a tömörítést.", systemImage: "arrow.clockwise")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+
+            if batch.hasResults {
+                totals
+            }
+        }
+    }
+
+    private var totals: some View {
+        let original = batch.totalOriginal
+        let result = batch.totalResult
+        let percent = original > 0 ? 100 - Double(result) / Double(original) * 100 : 0
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(result.formatted(.byteCount(style: .file)))
+                    .font(.system(size: 24, weight: .semibold, design: .rounded))
+                if percent >= 0.5 {
+                    Text("−\(Int(percent.rounded()))%")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.green)
+                }
+            }
+            .monospacedDigit()
+            Text("\(batch.savableCount) fájl lett kisebb")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - Lista
+
+private struct BatchTable: View {
+    @Environment(AppModel.self) private var app
+    @Environment(BatchModel.self) private var batch
+    @State private var selection = Set<BatchModel.Item.ID>()
+
+    var body: some View {
+        Table(batch.items, selection: $selection) {
+            TableColumn("Fájl") { item in
+                Text(item.name)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(item.url.path)
+            }
+            .width(min: 160, ideal: 240)
+
+            TableColumn("Eredeti") { item in
+                Text(item.originalSize.formatted(.byteCount(style: .file)))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            .width(min: 60, ideal: 75)
+
+            TableColumn("Tömörített") { item in
+                if let result = item.result {
+                    Text(result.size.formatted(.byteCount(style: .file)))
+                        .monospacedDigit()
+                }
+            }
+            .width(min: 60, ideal: 80)
+
+            TableColumn("Állapot") { item in
+                StatusCell(item: item)
+            }
+            .width(min: 120, ideal: 170)
+        }
+        .contextMenu(forSelectionType: BatchModel.Item.ID.self) { ids in
+            if ids.count == 1, let id = ids.first, let item = batch.items.first(where: { $0.id == id }) {
+                Button("Megnyitás egyesével (finomhangolás)") { app.openSingle(item.url) }
+                Button("Megjelenítés a Finderben") {
+                    NSWorkspace.shared.activateFileViewerSelecting([item.url])
+                }
+            }
+            Button("Eltávolítás a listából") {
+                ids.forEach { batch.remove($0) }
+                selection.subtract(ids)
+            }
+            .disabled(batch.isRunning)
+        } primaryAction: { ids in
+            if let id = ids.first, let item = batch.items.first(where: { $0.id == id }) {
+                app.openSingle(item.url)
+            }
+        }
+        .onDeleteCommand {
+            guard !batch.isRunning else { return }
+            selection.forEach { batch.remove($0) }
+            selection.removeAll()
+        }
+        .overlay(alignment: .bottom) {
+            Text("Dupla kattintás: finomhangolás egyesével · Húzz ide további PDF-eket")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(8)
+        }
+    }
+}
+
+private struct StatusCell: View {
+    let item: BatchModel.Item
+
+    var body: some View {
+        switch item.state {
+        case .waiting:
+            Text("Várakozik")
+                .foregroundStyle(.secondary)
+
+        case .working(let detail):
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.mini)
+                Text(detail ?? "Tömörítés…")
+                    .foregroundStyle(.secondary)
+            }
+
+        case .done(let result, let reached):
+            if result.size >= item.originalSize {
+                Label("Nem lett kisebb", systemImage: "equal.circle")
+                    .foregroundStyle(.secondary)
+            } else if reached == false {
+                Label("\(savings(result)) · cél nem érhető el", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+            } else {
+                Label(savings(result), systemImage: "checkmark.circle")
+                    .foregroundStyle(.green)
+                    .monospacedDigit()
+            }
+
+        case .failed(let message):
+            Label("Hiba", systemImage: "xmark.octagon")
+                .foregroundStyle(.red)
+                .help(message)
+        }
+    }
+
+    private func savings(_ result: CompressionResult) -> String {
+        guard item.originalSize > 0 else { return "" }
+        let percent = 100 - Double(result.size) / Double(item.originalSize) * 100
+        return "−\(Int(percent.rounded()))%"
+    }
+}

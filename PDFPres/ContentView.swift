@@ -2,36 +2,51 @@ import PDFKit
 import SwiftUI
 
 struct ContentView: View {
-    @Environment(CompressorModel.self) private var model
+    @Environment(AppModel.self) private var app
     @State private var isDropTargeted = false
 
     var body: some View {
         Group {
-            if model.inputURL == nil {
-                DropZone(isTargeted: isDropTargeted) { model.presentOpenPanel() }
+            if let batch = app.batch {
+                BatchView()
+                    .environment(batch)
+            } else if app.single.inputURL == nil {
+                DropZone(isTargeted: isDropTargeted) { app.presentOpenPanel() }
             } else {
-                HSplitView {
-                    ControlPanel()
-                        .frame(minWidth: 280, idealWidth: 300, maxWidth: 360)
-                    PDFPreview(document: model.preview)
-                        .frame(minWidth: 360)
-                        .overlay(alignment: .top) {
-                            if model.isWorking {
-                                ProgressView()
-                                    .controlSize(.small)
-                                    .padding(8)
-                                    .background(.regularMaterial, in: Capsule())
-                                    .padding(10)
-                            }
-                        }
-                }
+                SingleFileView()
             }
         }
+        .environment(app.single)
         .dropDestination(for: URL.self) { urls, _ in
-            guard let url = urls.first(where: { $0.pathExtension.lowercased() == "pdf" }) else { return false }
-            model.load(url)
+            let pdfs = urls.filter { $0.pathExtension.lowercased() == "pdf" }
+            guard !pdfs.isEmpty else { return false }
+            app.open(pdfs)
             return true
         } isTargeted: { isDropTargeted = $0 }
+    }
+}
+
+// MARK: - Egy fájl
+
+private struct SingleFileView: View {
+    @Environment(CompressorModel.self) private var model
+
+    var body: some View {
+        HSplitView {
+            ControlPanel()
+                .frame(minWidth: 290, idealWidth: 310, maxWidth: 380)
+            PDFPreview(document: model.preview)
+                .frame(minWidth: 360)
+                .overlay(alignment: .top) {
+                    if model.isWorking {
+                        ProgressView()
+                            .controlSize(.small)
+                            .padding(8)
+                            .background(.regularMaterial, in: Capsule())
+                            .padding(10)
+                    }
+                }
+        }
     }
 }
 
@@ -46,7 +61,7 @@ private struct DropZone: View {
             Image(systemName: "arrow.down.doc")
                 .font(.system(size: 56, weight: .light))
                 .foregroundStyle(isTargeted ? Color.accentColor : .secondary)
-            Text("Húzz ide egy PDF-et")
+            Text("Húzz ide egy vagy több PDF-et")
                 .font(.title2.weight(.semibold))
             Text("vagy")
                 .foregroundStyle(.secondary)
@@ -66,6 +81,7 @@ private struct DropZone: View {
 // MARK: - Vezérlők
 
 private struct ControlPanel: View {
+    @Environment(AppModel.self) private var app
     @Environment(CompressorModel.self) private var model
 
     var body: some View {
@@ -111,7 +127,8 @@ private struct ControlPanel: View {
             Spacer()
 
             HStack {
-                Button("Másik fájl…") { model.presentOpenPanel() }
+                Button("Másik fájl…") { app.presentOpenPanel() }
+                    .help("Több fájl kijelölésekor a többfájlos módba vált.")
                 Spacer()
                 Button("Mentés…") { model.presentSavePanel() }
                     .keyboardShortcut(.defaultAction)
@@ -136,56 +153,28 @@ private struct ControlPanel: View {
 
 private struct TargetSizeSection: View {
     @Environment(CompressorModel.self) private var model
-    @State private var customMegabytes: Double?
-
-    private let presets: [(megabytes: Double, help: String)] = [
-        (2, "Űrlapok, hivatali feltöltések"),
-        (5, "Webes feltöltés"),
-        (10, "E-mail melléklet"),
-        (25, "Gmail mellékletkorlát"),
-    ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Célméret")
                 .font(.headline)
 
-            HStack(spacing: 6) {
-                ForEach(presets, id: \.megabytes) { preset in
-                    Button("\(Int(preset.megabytes)) MB") {
-                        model.compress(toTargetMegabytes: preset.megabytes)
-                    }
-                    .help(preset.help)
-                    .disabled(!isUseful(preset.megabytes))
+            TargetPresetGrid(
+                selected: model.lastTargetMegabytes,
+                isEnabled: { TargetPresets.bytes($0) < model.originalSize },
+                action: { megabytes in
+                    model.compress(toTargetMegabytes: megabytes)
                 }
-            }
-            .controlSize(.small)
+            )
 
-            HStack(spacing: 6) {
-                TextField("pl. 3,5", value: $customMegabytes, format: .number)
-                    .frame(width: 64)
-                    .multilineTextAlignment(.trailing)
-                    .onSubmit(runCustom)
-                Text("MB")
-                Button("Keresés", action: runCustom)
-                    .disabled((customMegabytes ?? 0) <= 0)
+            CustomTargetField { megabytes in
+                model.compress(toTargetMegabytes: megabytes)
             }
-            .controlSize(.small)
 
             Text("A legjobb minőséget keresi, ami még belefér.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-    }
-
-    /// Csak akkor érdemes, ha a cél kisebb az eredeti fájlnál.
-    private func isUseful(_ megabytes: Double) -> Bool {
-        Int64(megabytes * 1_000_000) < model.originalSize
-    }
-
-    private func runCustom() {
-        guard let customMegabytes, customMegabytes > 0 else { return }
-        model.compress(toTargetMegabytes: customMegabytes)
     }
 }
 

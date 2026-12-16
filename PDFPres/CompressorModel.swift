@@ -26,12 +26,15 @@ final class CompressorModel {
     private(set) var preview: PDFDocument?
     private(set) var targetNote: TargetNote?
     private(set) var progressText: String?
+    /// A legutóbb választott célméret (MB), a gomb kiemeléséhez.
+    private(set) var lastTargetMegabytes: Double?
 
     /// 0 = legkisebb fájl, 1 = legjobb minőség
     var level: Double = 0.5 {
         didSet {
             guard oldValue != level, !isApplyingSearchResult else { return }
             targetNote = nil
+            lastTargetMegabytes = nil
             scheduleCompression()
         }
     }
@@ -62,6 +65,19 @@ final class CompressorModel {
 
     // MARK: - Fájl betöltése
 
+    /// Visszaáll üres állapotba (pl. ha a többfájlos módba váltunk).
+    func reset() {
+        job?.cancel()
+        generation += 1
+        inputURL = nil
+        preview = nil
+        phase = .empty
+        progressText = nil
+        targetNote = nil
+        lastTargetMegabytes = nil
+        discardShownResult()
+    }
+
     func load(_ url: URL) {
         guard url.pathExtension.lowercased() == "pdf" else {
             phase = .failed("Csak PDF fájlt tudok megnyitni.")
@@ -74,17 +90,8 @@ final class CompressorModel {
         preview = document
         discardShownResult()
         targetNote = nil
+        lastTargetMegabytes = nil
         scheduleCompression(immediately: true)
-    }
-
-    func presentOpenPanel() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.pdf]
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        if panel.runModal() == .OK, let url = panel.url {
-            load(url)
-        }
     }
 
     // MARK: - Tömörítés a csúszka szerint
@@ -115,13 +122,13 @@ final class CompressorModel {
 
             let outcome: Result<CompressionResult, Error>
             do {
-                outcome = .success(try await Self.compressInBackground(input: inputURL, level: level))
+                outcome = .success(try await PDFCompressor.compressInBackground(input: inputURL, level: level))
             } catch {
                 outcome = .failure(error)
             }
 
             guard let self, self.isCurrent(jobGeneration) else {
-                if case .success(let stale) = outcome { Self.remove(stale.url) }
+                if case .success(let stale) = outcome { PDFCompressor.removeTemporary(stale.url) }
                 return
             }
 
@@ -137,78 +144,35 @@ final class CompressorModel {
     /// Megkeresi a legjobb minőséget, amellyel a fájl még belefér a megadott méretbe.
     func compress(toTargetMegabytes megabytes: Double) {
         guard let inputURL, megabytes > 0 else { return }
-        let target = Int64(megabytes * 1_000_000)
+        let target = TargetPresets.bytes(megabytes)
         let jobGeneration = startJob()
         targetNote = nil
+        lastTargetMegabytes = megabytes
 
         job = Task { [weak self] in
-            await self?.searchLevel(input: inputURL, target: target, jobGeneration: jobGeneration)
-        }
-    }
-
-    private func searchLevel(input: URL, target: Int64, jobGeneration: Int) async {
-        var tried: [CompressionResult] = []
-        var step = 0
-
-        func attempt(_ level: Double) async -> CompressionResult? {
-            step += 1
-            progressText = "Célméret keresése… (\(step). lépés)"
-            guard let result = try? await Self.compressInBackground(input: input, level: level) else { return nil }
-            tried.append(result)
-            return result
-        }
-
-        var chosen: (level: Double, result: CompressionResult)?
-        var reached = false
-
-        // 1. Ha a legjobb minőség is belefér, kész vagyunk.
-        if let best = await attempt(1.0), isCurrent(jobGeneration), best.size <= target {
-            chosen = (1.0, best)
-            reached = true
-        }
-        // 2. Ha a legkisebb sem fér bele, azt adjuk vissza, jelezve, hogy a cél nem érhető el.
-        else if isCurrent(jobGeneration), let smallest = await attempt(0.0) {
-            chosen = (0.0, smallest)
-            reached = smallest.size <= target
-
-            // 3. Különben felezéses keresés a kettő között.
-            if reached {
-                var low = 0.0
-                var high = 1.0
-                for _ in 0..<5 {
-                    guard isCurrent(jobGeneration) else { break }
-                    let mid = (low + high) / 2
-                    guard let candidate = await attempt(mid) else { break }
-                    if candidate.size <= target {
-                        low = mid
-                        chosen = (mid, candidate)
-                    } else {
-                        high = mid
-                    }
+            do {
+                let outcome = try await TargetSearch.run(input: inputURL, target: target) { step in
+                    guard let self, self.isCurrent(jobGeneration) else { return }
+                    self.progressText = "Célméret keresése… (\(step). lépés)"
                 }
+                guard let self, self.isCurrent(jobGeneration) else {
+                    PDFCompressor.removeTemporary(outcome.result.url)
+                    return
+                }
+                self.progressText = nil
+                self.isApplyingSearchResult = true
+                self.level = outcome.level
+                self.isApplyingSearchResult = false
+                self.show(outcome.result)
+                self.targetNote = TargetNote(target: target, reached: outcome.reached)
+            } catch is CancellationError {
+                // Új feladat indult, nincs teendő.
+            } catch {
+                guard let self, self.isCurrent(jobGeneration) else { return }
+                self.progressText = nil
+                self.phase = .failed(error.localizedDescription)
             }
         }
-
-        guard isCurrent(jobGeneration) else {
-            tried.forEach { Self.remove($0.url) }
-            return
-        }
-
-        progressText = nil
-        for result in tried where result.url != chosen?.result.url {
-            Self.remove(result.url)
-        }
-
-        guard let chosen else {
-            phase = .failed("Nem sikerült tömöríteni a fájlt.")
-            return
-        }
-
-        isApplyingSearchResult = true
-        level = chosen.level
-        isApplyingSearchResult = false
-        show(chosen.result)
-        targetNote = TargetNote(target: target, reached: reached)
     }
 
     // MARK: - Eredmény kezelése
@@ -218,22 +182,12 @@ final class CompressorModel {
         phase = .done(result)
         preview = PDFDocument(url: result.url)
         shownResultURL = result.url
-        if let previous, previous != result.url { Self.remove(previous) }
+        if let previous, previous != result.url { PDFCompressor.removeTemporary(previous) }
     }
 
     private func discardShownResult() {
-        if let shownResultURL { Self.remove(shownResultURL) }
+        if let shownResultURL { PDFCompressor.removeTemporary(shownResultURL) }
         shownResultURL = nil
-    }
-
-    nonisolated private static func compressInBackground(input: URL, level: Double) async throws -> CompressionResult {
-        try await Task.detached(priority: .userInitiated) {
-            try PDFCompressor.compress(input: input, settings: CompressionSettings(level: level))
-        }.value
-    }
-
-    nonisolated private static func remove(_ url: URL) {
-        try? FileManager.default.removeItem(at: url)
     }
 
     // MARK: - Mentés

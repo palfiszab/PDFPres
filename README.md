@@ -19,8 +19,18 @@ A projekt helyi aláírást használ (Sign to Run Locally), így fejlesztői fi�
 
 1. Húzz egy PDF-et az ablakba (vagy a Dock ikonra), esetleg használd a ⌘O-t.
 2. A csúszkával válaszd ki a méret és a minőség arányát. Az eredmény mérete és az előnézet automatikusan frissül.
-3. Vagy adj meg **célméretet**: kattints a 2 / 5 / 10 / 25 MB gombok egyikére, vagy írj be egy saját értéket. Az app megkeresi a legjobb minőséget, ami még belefér, és a csúszkát is oda állítja. Ha a cél nem érhető el, a legkisebb elérhető változatot mutatja, és ezt jelzi is.
+3. Vagy adj meg **célméretet**: kattints a 300 KB / 500 KB / 750 KB / 1 MB / 1,5 MB / 2 MB / 5 MB / 10 MB / 25 MB gombok egyikére, vagy írj be egy saját értéket. Az app megkeresi a legjobb minőséget, ami még belefér, és a csúszkát is oda állítja. Ha a cél nem érhető el, a legkisebb elérhető változatot mutatja, és ezt jelzi is.
 4. Mentsd el a ⌘S-sel vagy a **Mentés…** gombbal.
+
+## Több fájl egyszerre
+
+Ha egyszerre több PDF-et húzol be (vagy jelölsz ki megnyitáskor), az app többfájlos módba vált:
+
+1. Válaszd ki a beállítást: **Minőség** (csúszka) vagy **Célméret** (fájlonként legfeljebb ennyi).
+2. Kattints a **Tömörítés indítása** gombra. A fájlok egymás után készülnek el, a táblázat mutatja az eredményt.
+3. A **Mind mentése…** gombbal válassz mappát. A fájlok „név (tömörített).pdf” néven kerülnek oda. Ami nem lett kisebb, azt kihagyja.
+
+További PDF-eket bármikor behúzhatsz a listába. Dupla kattintással egy fájl egyfájlos módban nyílik meg finomhangolásra, a Delete billentyű pedig eltávolítja a kijelölteket.
 
 ## Hogyan tömörít?
 
@@ -46,4 +56,8 @@ Ha a PDF már tömör, és egyik módszer sem kisebb az eredetinél, a mentés l
 - `PDFPres/PDFCompressor.swift`: maga a tömörítés
 - `PDFPres/CompressorModel.swift`: állapot, háttérben futó tömörítés, megnyitás és mentés
 - `PDFPres/ContentView.swift`: felület (ejtőzóna, csúszka, eredmény, előnézet)
+- `PDFPres/TargetSearch.swift`: célméret-keresés (közös az egy- és többfájlos módban)
+- `PDFPres/TargetSizeViews.swift`: célméret gombok és saját érték mező
+- `PDFPres/BatchModel.swift`, `PDFPres/BatchView.swift`: többfájlos mód
+- `PDFPres/AppModel.swift`: egy- vagy többfájlos mód kiválasztása, megnyitás, mentés
 - `PDFPres/PDFPresApp.swift`: app belépési pont, menük

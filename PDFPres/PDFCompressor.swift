@@ -160,6 +160,18 @@ enum PDFCompressor {
 
     // MARK: - Segéd
 
+    /// A tömörítést háttérszálon futtatja.
+    static func compressInBackground(input: URL, level: Double) async throws -> CompressionResult {
+        try await Task.detached(priority: .userInitiated) {
+            try compress(input: input, settings: CompressionSettings(level: level))
+        }.value
+    }
+
+    /// Ideiglenes eredményfájl törlése.
+    static func removeTemporary(_ url: URL) {
+        try? FileManager.default.removeItem(at: url)
+    }
+
     static func fileSize(_ url: URL) -> Int64? {
         let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
         return (attributes?[.size] as? NSNumber)?.int64Value
