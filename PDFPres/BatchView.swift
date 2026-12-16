@@ -20,9 +20,7 @@ private struct BatchControlPanel: View {
     @Environment(BatchModel.self) private var batch
 
     var body: some View {
-        @Bindable var batch = batch
-
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(batch.items.count) PDF")
                     .font(.headline)
@@ -33,50 +31,45 @@ private struct BatchControlPanel: View {
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 10) {
-                Picker("Beállítás", selection: $batch.mode) {
-                    ForEach(BatchModel.Mode.allCases) { mode in
-                        Text(mode.rawValue).tag(mode)
-                    }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Tömörítés")
+                    .font(.headline)
+                Slider(value: levelBinding, in: 0...1) {
+                    EmptyView()
+                } minimumValueLabel: {
+                    Image(systemName: "doc.zipper").help("Legkisebb fájl")
+                } maximumValueLabel: {
+                    Image(systemName: "photo").help("Legjobb minőség")
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-
-                switch batch.mode {
-                case .quality:
-                    Slider(value: $batch.level, in: 0...1) {
-                        EmptyView()
-                    } minimumValueLabel: {
-                        Image(systemName: "doc.zipper").help("Legkisebb fájl")
-                    } maximumValueLabel: {
-                        Image(systemName: "photo").help("Legjobb minőség")
-                    }
-                    HStack {
-                        Text("Kisebb fájl")
-                        Spacer()
-                        Text("Jobb minőség")
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    Text("JPEG minőség \(Int(batch.settings.jpegQuality * 100))% · képek legfeljebb \(batch.settings.maxImagePixels) px")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-
-                case .target:
-                    TargetPresetGrid(selected: batch.targetMegabytes, action: { megabytes in
-                        batch.targetMegabytes = megabytes
-                    })
-                    CustomTargetField(buttonTitle: "Beállít") { megabytes in
-                        batch.targetMegabytes = megabytes
-                    }
-                    Text("Fájlonként legfeljebb \(TargetPresets.bytes(batch.targetMegabytes).formatted(.byteCount(style: .file))), a lehető legjobb minőségben.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                .opacity(batch.mode == .quality ? 1 : 0.5)
+                HStack {
+                    Text("Kisebb fájl")
+                    Spacer()
+                    Text("Jobb minőség")
                 }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
 
             Divider()
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Célméret fájlonként")
+                    .font(.headline)
+                TargetPresetGrid(
+                    selected: batch.mode == .target ? batch.targetMegabytes : nil,
+                    action: { megabytes in batch.setTarget(megabytes) }
+                )
+                CustomTargetField(buttonTitle: "Beállít", action: { megabytes in
+                    batch.setTarget(megabytes)
+                })
+            }
+
+            Divider()
+
+            Label(settingSummary, systemImage: batch.mode == .quality ? "slider.horizontal.3" : "target")
+                .font(.callout)
+                .monospacedDigit()
 
             runSection
 
@@ -94,6 +87,20 @@ private struct BatchControlPanel: View {
             }
         }
         .padding(20)
+    }
+
+    /// A csúszka mozgatása visszavált minőség szerinti módra.
+    private var levelBinding: Binding<Double> {
+        Binding(get: { batch.level }, set: { batch.setLevel($0) })
+    }
+
+    private var settingSummary: String {
+        switch batch.mode {
+        case .quality:
+            "Minőség szerint: JPEG \(Int(batch.settings.jpegQuality * 100))%, képek max. \(batch.settings.maxImagePixels) px"
+        case .target:
+            "Célméret: fájlonként legfeljebb \(TargetPresets.label(batch.targetMegabytes))"
+        }
     }
 
     @ViewBuilder

@@ -26,7 +26,7 @@ A projekt helyi aláírást használ (Sign to Run Locally), így fejlesztői fi�
 
 Ha egyszerre több PDF-et húzol be (vagy jelölsz ki megnyitáskor), az app többfájlos módba vált:
 
-1. Válaszd ki a beállítást: **Minőség** (csúszka) vagy **Célméret** (fájlonként legfeljebb ennyi).
+1. Állítsd be a csúszkát (minőség szerint), vagy kattints egy célméret gombra (fájlonként legfeljebb ennyi). Mindig az számít, amelyiket utoljára használtad; az indítás gomb fölött látszik, mi van beállítva.
 2. Kattints a **Tömörítés indítása** gombra. A fájlok egymás után készülnek el, a táblázat mutatja az eredményt.
 3. A **Mind mentése…** gombbal válassz mappát. A fájlok „név (tömörített).pdf” néven kerülnek oda. Ami nem lett kisebb, azt kihagyja.
 

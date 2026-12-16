@@ -93,6 +93,18 @@ final class BatchModel {
         items.remove(at: index)
     }
 
+    /// A csúszka mozgatása: minőség szerinti tömörítés.
+    func setLevel(_ newLevel: Double) {
+        level = newLevel
+        mode = .quality
+    }
+
+    /// Célméret gomb vagy saját érték: célméret szerinti tömörítés.
+    func setTarget(_ megabytes: Double) {
+        targetMegabytes = megabytes
+        mode = .target
+    }
+
     private func markStale() {
         if hasResults || isRunning { isStale = true }
     }
