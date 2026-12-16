@@ -1,1 +1,46 @@
-# PDFPres
+# PDF Prés
+
+Kicsi, natív macOS app PDF-ek tömörítéséhez. Egy csúszkával állíthatod a méret és a minőség arányát.
+
+## Követelmények
+
+- macOS 14 (Sonoma) vagy újabb
+- Xcode 16 vagy újabb
+
+## Fordítás és futtatás
+
+1. Klónozd a repót, és nyisd meg a `PDFPres.xcodeproj` fájlt Xcode-ban.
+2. Válaszd ki a **PDFPres** sémát és a **My Mac** célt.
+3. Nyomd meg a ⌘R-t.
+
+A projekt helyi aláírást használ (Sign to Run Locally), így fejlesztői fiók nélkül is fut a saját gépeden.
+
+## Használat
+
+1. Húzz egy PDF-et az ablakba (vagy a Dock ikonra), esetleg használd a ⌘O-t.
+2. A csúszkával válaszd ki a méret és a minőség arányát. Az eredmény mérete és az előnézet automatikusan frissül.
+3. Mentsd el a ⌘S-sel vagy a **Mentés…** gombbal.
+
+## Hogyan tömörít?
+
+A PDF-ek méretét szinte mindig a képek adják. Az app ezeket JPEG-be tömöríti újra, és a csúszka szerint le is kicsinyíti őket. Ehhez a macOS saját Quartz szűrőjét használja (ugyanaz a technika, mint az Előnézet „Fájlméret csökkentése” szűrője). A szöveg és a vektoros rajzok nem változnak, ezért élesek maradnak.
+
+| Csúszka | JPEG minőség | Képek max. mérete |
+|---|---|---|
+| bal szél (legkisebb) | 10% | 600 px |
+| közép | 55% | ~2050 px |
+| jobb szél (legjobb) | 90% | 3500 px |
+
+Két módszert próbál ki, és a jobbat tartja meg:
+
+- **A)** PDFKit újraírás: megmaradnak a linkek, könyvjelzők és űrlapmezők.
+- **B)** Oldalankénti újrarajzolás: csak akkor fut, ha az A) nem hoz legalább 10% csökkenést. Ilyenkor a linkek és könyvjelzők elveszhetnek, ezt az app jelzi.
+
+Ha a PDF már tömör, és egyik módszer sem kisebb az eredetinél, a mentés le van tiltva.
+
+## Fájlok
+
+- `PDFPres/PDFCompressor.swift`: maga a tömörítés
+- `PDFPres/CompressorModel.swift`: állapot, háttérben futó tömörítés, megnyitás és mentés
+- `PDFPres/ContentView.swift`: felület (ejtőzóna, csúszka, eredmény, előnézet)
+- `PDFPres/PDFPresApp.swift`: app belépési pont, menük
