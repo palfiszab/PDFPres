@@ -8,6 +8,8 @@ struct CompressionSettings: Equatable, Sendable {
     var level: Double
     /// Szürkeárnyalatossá alakítás (fekete-fehér)
     var grayscale = false
+    /// Metaadatok kezelése
+    var metadata: MetadataPolicy = .keep
 
     /// JPEG minőség (0…1)
     var jpegQuality: Double { 0.10 + 0.80 * level }
@@ -48,6 +50,13 @@ enum PDFCompressor {
     static func compress(input: URL, settings: CompressionSettings) throws -> CompressionResult {
         guard let document = PDFDocument(url: input) else { throw CompressionError.cannotOpen }
         if document.isLocked { throw CompressionError.locked }
+
+        // Metaadatok: az A) módszer a dokumentumból veszi, a B) a CG környezet adataiból.
+        let originalAttributes = document.documentAttributes
+        if let newAttributes = MetadataWriter.attributes(for: settings.metadata, original: originalAttributes) {
+            document.documentAttributes = newAttributes
+        }
+        let auxiliaryInfo = MetadataWriter.auxiliaryInfo(from: document.documentAttributes ?? [:])
         guard let filter = makeFilter(settings) else { throw CompressionError.filterFailed }
 
         let dir = FileManager.default.temporaryDirectory
@@ -70,7 +79,7 @@ enum PDFCompressor {
 
         let firstIsGood = candidates.first.map { Double($0.size) < Double(originalSize) * 0.9 } ?? false
         if !firstIsGood,
-           redraw(input, to: redrawnURL, filter: filter),
+           redraw(input, to: redrawnURL, filter: filter, info: auxiliaryInfo),
            let size = fileSize(redrawnURL) {
             candidates.append(CompressionResult(url: redrawnURL, size: size, keepsStructure: false))
         }
@@ -182,10 +191,10 @@ enum PDFCompressor {
 
     // MARK: - B) Oldalankénti újrarajzolás
 
-    private static func redraw(_ input: URL, to output: URL, filter: QuartzFilter) -> Bool {
+    private static func redraw(_ input: URL, to output: URL, filter: QuartzFilter, info: [CFString: Any]) -> Bool {
         guard let source = CGPDFDocument(input as CFURL),
               source.numberOfPages > 0,
-              let context = CGContext(output as CFURL, mediaBox: nil, nil)
+              let context = CGContext(output as CFURL, mediaBox: nil, info as CFDictionary)
         else { return false }
 
         guard filter.apply(to: context) else {

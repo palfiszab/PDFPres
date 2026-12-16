@@ -73,6 +73,18 @@ private struct BatchControlPanel: View {
 
                     Divider()
 
+                    MetadataSection(
+                        kind: Binding(get: { batch.metadataKind }, set: { batch.metadataKind = $0 }),
+                        fields: [
+                            MetadataField(label: "Szerző", placeholder: "Név", text: Binding(get: { batch.metadataAuthor }, set: { batch.metadataAuthor = $0 })),
+                            MetadataField(label: "Tárgy", placeholder: "Rövid leírás", text: Binding(get: { batch.metadataSubject }, set: { batch.metadataSubject = $0 })),
+                            MetadataField(label: "Kulcsszavak", placeholder: "vesszővel elválasztva", text: Binding(get: { batch.metadataKeywords }, set: { batch.metadataKeywords = $0 })),
+                        ],
+                        note: batchMetadataNote
+                    )
+
+                    Divider()
+
                     Label(settingSummary, systemImage: batch.mode == .quality ? "slider.horizontal.3" : "target")
                         .font(.callout)
                         .monospacedDigit()
@@ -117,6 +129,14 @@ private struct BatchControlPanel: View {
         }
     }
 
+    private var batchMetadataNote: String {
+        switch batch.metadataKind {
+        case .keep: "Az eredeti metaadatok megmaradnak."
+        case .remove: "Minden fájlból törli a címet, a szerzőt, a tárgyat és a kulcsszavakat."
+        case .replace: "Minden fájlra ezeket írja; a címek fájlonként megmaradnak. Az üresen hagyott mező törlődik."
+        }
+    }
+
     private var grayscaleBinding: Binding<Bool> {
         Binding(get: { batch.grayscale }, set: { batch.grayscale = $0 })
     }
@@ -127,8 +147,14 @@ private struct BatchControlPanel: View {
     }
 
     private var settingSummary: String {
-        let base = modeSummary
-        return batch.grayscale ? base + " · fekete-fehér" : base
+        var parts = [modeSummary]
+        if batch.grayscale { parts.append("fekete-fehér") }
+        switch batch.metadataKind {
+        case .keep: break
+        case .remove: parts.append("metaadatok törlése")
+        case .replace: parts.append("metaadatok átírása")
+        }
+        return parts.joined(separator: " · ")
     }
 
     private var modeSummary: String {

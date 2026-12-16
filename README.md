@@ -34,6 +34,22 @@ Az app-ikon forrása a `design/AppIcon.svg` fájl.
 
 A **Fekete-fehér (szürkeárnyalatos)** kapcsoló a színes képeket és szöveget szürkévé alakítja, a macOS beépített „Gray Tone” szűrőjével, a tömörítéssel egy lépésben. Ilyenkor az app oldalanként rajzolja újra a PDF-et, ezért a linkek és könyvjelzők nem maradnak meg. Szkennelt dokumentumoknál ez sokat csökkent a méreten. Célméret-keresésnél is működik: ilyenkor a szürke változathoz keresi a legjobb minőséget.
 
+## Metaadatok
+
+A bal oldali **Metaadatok** részben (kattints rá a lenyitáshoz) választhatsz:
+
+- **Megtartás**: minden marad a régiben;
+- **Törlés**: kiveszi a címet, a szerzőt, a tárgyat és a kulcsszavakat;
+- **Átírás**: egyfájlos módban mind a négy mező szerkeszthető (az eredeti értékekkel kitöltve); többfájlos módban a szerző, a tárgy és a kulcsszavak, a címek fájlonként megmaradnak.
+
+Egyfájlos módban a metaadatok mentéskor kerülnek a fájlba (ilyenkor a mentés egy újabb tömörítést futtat ugyanazzal a beállítással). Többfájlos módban a tömörítéssel együtt.
+
+## Finder jobb klikk
+
+Jelölj ki egy vagy több PDF-et a Finderben, kattints jobb gombbal, és válaszd a **Szolgáltatások → Tömörítés PDF Prés-sel** menüpontot (ha kevés szolgáltatás van, közvetlenül a menü alján látszik). Az app megnyílik a kijelölt fájlokkal.
+
+Ha nem látszik a menüpont: az appnak az Applications mappában kell lennie, és egyszer el kell indítani. Ha még mindig hiányzik, a **Rendszerbeállítások → Billentyűzet → Billentyűparancsok → Szolgáltatások → Fájlok és mappák** alatt kapcsold be.
+
 ## Előtte/utána összehasonlítás
 
 Az előnézet fölötti kapcsolóval válthatsz: **Tömörített**, **Eredeti** vagy **Egymás mellett**. Egymás melletti nézetben a két oldal együtt görget és nagyít, így ugyanazt a részletet látod mindkettőn. Nagyítás: ⌘+ / ⌘−, vagy csippentés a trackpaden. Visszaállítás teljes szélességre: ⌘0 vagy **Illesztés**.
@@ -85,4 +101,6 @@ Ha a PDF már tömör, és egyik módszer sem kisebb az eredetinél, a mentés l
 - `PDFPres/TargetSizeViews.swift`: célméret gombok és saját érték mező
 - `PDFPres/BatchModel.swift`, `PDFPres/BatchView.swift`: többfájlos mód
 - `PDFPres/AppModel.swift`: egy- vagy többfájlos mód kiválasztása, megnyitás, mentés
-- `PDFPres/PDFPresApp.swift`: app belépési pont, menük
+- `PDFPres/Metadata.swift`, `PDFPres/MetadataViews.swift`: metaadatok törlése, átírása
+- `PDFPres/OutputNaming.swift`: a mentett fájlok elnevezése (név_T.pdf)
+- `PDFPres/PDFPresApp.swift`: app belépési pont, menük, névjegy, Finder szolgáltatás

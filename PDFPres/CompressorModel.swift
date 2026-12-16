@@ -75,7 +75,7 @@ final class CompressorModel {
 
     /// Csak akkor menthető, ha az eredmény tényleg kisebb az eredetinél.
     var canSave: Bool {
-        guard let result else { return false }
+        guard let result, !isSaving else { return false }
         return result.size < originalSize
     }
 
@@ -107,6 +107,7 @@ final class CompressorModel {
         let document = PDFDocument(url: url)
         pageCount = document?.pageCount ?? 0
         originalDocument = document
+        metadataEdit = PDFMetadata.from(document?.documentAttributes)
         resultDocument = nil
         resultDocumentSize = nil
         discardShownResult()
@@ -166,14 +167,14 @@ final class CompressorModel {
     func compress(toTargetMegabytes megabytes: Double) {
         guard let inputURL, megabytes > 0 else { return }
         let target = TargetPresets.bytes(megabytes)
-        let grayscale = grayscale
+        let baseSettings = settings
         let jobGeneration = startJob()
         targetNote = nil
         lastTargetMegabytes = megabytes
 
         job = Task { [weak self] in
             do {
-                let outcome = try await TargetSearch.run(input: inputURL, target: target, grayscale: grayscale) { step in
+                let outcome = try await TargetSearch.run(input: inputURL, target: target, settings: baseSettings) { step in
                     guard let self, self.isCurrent(jobGeneration) else { return }
                     self.progressText = "Célméret keresése… (\(step). lépés)"
                 }
@@ -219,52 +220,89 @@ final class CompressorModel {
     /// A legutóbb mentett fájl, a visszajelzéshez.
     private(set) var lastSavedURL: URL?
 
+    /// Mentés közben (metaadatok esetén ez egy újabb tömörítést jelent).
+    private(set) var isSaving = false
+
     /// Mentés egy lépésben az eredeti mellé, „név_T.pdf” néven.
     func saveNextToOriginal() {
-        guard canSave, let result, let inputURL else { return }
-        let destination = OutputNaming.uniqueURL(for: inputURL)
-        do {
-            try FileManager.default.copyItem(at: result.url, to: destination)
-            lastSavedURL = destination
-        } catch {
-            let alert = NSAlert(error: error)
-            alert.messageText = "Nem sikerült menteni"
-            alert.runModal()
-        }
+        guard canSave, let inputURL else { return }
+        save(to: OutputNaming.uniqueURL(for: inputURL), revealInFinder: false)
     }
 
     func presentSavePanel() {
-        guard canSave, let result, let inputURL else { return }
+        guard canSave, let inputURL else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.pdf]
         panel.canCreateDirectories = true
         panel.nameFieldStringValue = inputURL.deletingPathExtension().lastPathComponent + "_T.pdf"
         panel.directoryURL = inputURL.deletingLastPathComponent()
         guard panel.runModal() == .OK, let destination = panel.url else { return }
+        save(to: destination, revealInFinder: true)
+    }
 
-        do {
-            let fileManager = FileManager.default
-            if fileManager.fileExists(atPath: destination.path) {
-                _ = try fileManager.replaceItemAt(destination, withItemAt: copyToTemporary(result.url))
-            } else {
-                try fileManager.copyItem(at: result.url, to: destination)
+    private func save(to destination: URL, revealInFinder: Bool) {
+        guard let result, let inputURL else { return }
+        let policy = metadataPolicy
+        var finalSettings = settings
+        finalSettings.metadata = policy
+        isSaving = true
+
+        Task { [weak self] in
+            do {
+                // A metaadatok mentéskor kerülnek a fájlba: ilyenkor ugyanazzal a
+                // beállítással még egyszer tömörítünk, most már az új metaadatokkal.
+                let source: URL
+                let isTemporary: Bool
+                if policy == .keep {
+                    source = result.url
+                    isTemporary = false
+                } else {
+                    source = try await PDFCompressor.compressInBackground(input: inputURL, settings: finalSettings).url
+                    isTemporary = true
+                }
+                defer { if isTemporary { PDFCompressor.removeTemporary(source) } }
+
+                let fileManager = FileManager.default
+                if fileManager.fileExists(atPath: destination.path) {
+                    _ = try fileManager.replaceItemAt(destination, withItemAt: Self.temporaryCopy(of: source))
+                } else {
+                    try fileManager.copyItem(at: source, to: destination)
+                }
+
+                self?.lastSavedURL = destination
+                if revealInFinder {
+                    NSWorkspace.shared.activateFileViewerSelecting([destination])
+                }
+            } catch {
+                let alert = NSAlert(error: error)
+                alert.messageText = "Nem sikerült menteni"
+                alert.runModal()
             }
-            lastSavedURL = destination
-            NSWorkspace.shared.activateFileViewerSelecting([destination])
-        } catch {
-            let alert = NSAlert(error: error)
-            alert.messageText = "Nem sikerült menteni"
-            alert.runModal()
+            self?.isSaving = false
         }
     }
 
     /// A replaceItemAt elmozdítja a forrást, ezért egy másolatot adunk neki,
     /// így az előnézet és az újramentés továbbra is működik.
-    private func copyToTemporary(_ url: URL) throws -> URL {
+    nonisolated private static func temporaryCopy(of url: URL) throws -> URL {
         let copy = url.deletingLastPathComponent()
             .appendingPathComponent(UUID().uuidString + ".pdf")
         try FileManager.default.copyItem(at: url, to: copy)
         return copy
+    }
+
+    // MARK: - Metaadatok
+
+    var metadataKind: MetadataKind = .keep
+    /// Átírásnál a mezők; betöltéskor az eredeti értékekkel töltjük ki.
+    var metadataEdit = PDFMetadata()
+
+    var metadataPolicy: MetadataPolicy {
+        switch metadataKind {
+        case .keep: .keep
+        case .remove: .remove
+        case .replace: .replace(metadataEdit)
+        }
     }
 
     func cleanUpOnQuit() {

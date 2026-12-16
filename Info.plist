@@ -17,5 +17,25 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>Tömörítés PDF Prés-sel</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>compressPDFs</string>
+			<key>NSPortName</key>
+			<string>PDFPres</string>
+			<key>NSRequiredContext</key>
+			<dict/>
+			<key>NSSendFileTypes</key>
+			<array>
+				<string>com.adobe.pdf</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

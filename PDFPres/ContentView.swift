@@ -129,6 +129,19 @@ private struct ControlPanel: View {
 
                     Divider()
 
+                    MetadataSection(
+                        kind: Binding(get: { model.metadataKind }, set: { model.metadataKind = $0 }),
+                        fields: [
+                            MetadataField(label: "Cím", placeholder: "Dokumentum címe", text: metadataBinding(\.title)),
+                            MetadataField(label: "Szerző", placeholder: "Név", text: metadataBinding(\.author)),
+                            MetadataField(label: "Tárgy", placeholder: "Rövid leírás", text: metadataBinding(\.subject)),
+                            MetadataField(label: "Kulcsszavak", placeholder: "vesszővel elválasztva", text: metadataBinding(\.keywords)),
+                        ],
+                        note: metadataNote
+                    )
+
+                    Divider()
+
                     ResultView()
                 }
                 .padding(20)
@@ -173,6 +186,21 @@ private struct ControlPanel: View {
                 }
             }
             .padding(20)
+        }
+    }
+
+    private func metadataBinding(_ keyPath: WritableKeyPath<PDFMetadata, String?>) -> Binding<String> {
+        Binding(
+            get: { model.metadataEdit[keyPath: keyPath] ?? "" },
+            set: { model.metadataEdit[keyPath: keyPath] = $0 }
+        )
+    }
+
+    private var metadataNote: String {
+        switch model.metadataKind {
+        case .keep: "Az eredeti cím, szerző, tárgy és kulcsszavak megmaradnak."
+        case .remove: "Mentéskor törli a címet, a szerzőt, a tárgyat és a kulcsszavakat."
+        case .replace: "Mentéskor kerül a fájlba. Az üresen hagyott mező törlődik."
         }
     }
 
