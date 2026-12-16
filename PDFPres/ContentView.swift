@@ -35,9 +35,9 @@ private struct SingleFileView: View {
         HSplitView {
             ControlPanel()
                 .frame(minWidth: 290, idealWidth: 310, maxWidth: 380)
-            PDFPreview(document: model.preview)
-                .frame(minWidth: 360)
-                .overlay(alignment: .top) {
+            CompareView()
+                .frame(minWidth: 420)
+                .overlay(alignment: .bottom) {
                     if model.isWorking {
                         ProgressView()
                             .controlSize(.small)
@@ -238,29 +238,5 @@ private struct ResultView: View {
         guard let result = model.result, model.originalSize > 0, result.size < model.originalSize else { return nil }
         let percent = 100 - Double(result.size) / Double(model.originalSize) * 100
         return "−\(Int(percent.rounded()))%"
-    }
-}
-
-// MARK: - PDF előnézet
-
-struct PDFPreview: NSViewRepresentable {
-    let document: PDFDocument?
-
-    func makeNSView(context: Context) -> PDFView {
-        let view = PDFView()
-        view.autoScales = true
-        view.displayMode = .singlePageContinuous
-        view.backgroundColor = .underPageBackgroundColor
-        return view
-    }
-
-    func updateNSView(_ view: PDFView, context: Context) {
-        guard view.document !== document else { return }
-        // Ugyanazon az oldalon maradunk, hogy könnyű legyen összevetni a minőséget.
-        let pageIndex = view.currentPage.flatMap { page in view.document?.index(for: page) }
-        view.document = document
-        if let pageIndex, let page = document?.page(at: pageIndex) {
-            view.go(to: page)
-        }
     }
 }

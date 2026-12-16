@@ -22,6 +22,14 @@ A projekt helyi aláírást használ (Sign to Run Locally), így fejlesztői fi�
 3. Vagy adj meg **célméretet**: kattints a 300 KB / 500 KB / 750 KB / 1 MB / 1,5 MB / 2 MB / 5 MB / 10 MB / 25 MB gombok egyikére, vagy írj be egy saját értéket. Az app megkeresi a legjobb minőséget, ami még belefér, és a csúszkát is oda állítja. Ha a cél nem érhető el, a legkisebb elérhető változatot mutatja, és ezt jelzi is.
 4. Mentsd el a ⌘S-sel vagy a **Mentés…** gombbal.
 
+## Előtte/utána összehasonlítás
+
+Az előnézet fölötti kapcsolóval válthatsz: **Tömörített**, **Eredeti** vagy **Egymás mellett**. Egymás melletti nézetben a két oldal együtt görget és nagyít, így ugyanazt a részletet látod mindkettőn. Nagyítás: ⌘+ / ⌘−, vagy csippentés a trackpaden. Visszaállítás teljes szélességre: ⌘0 vagy **Illesztés**.
+
+Újratömörítéskor a korábbi eredmény addig látszik, amíg az új el nem készül, és a nézet ugyanott marad, ahol voltál.
+
+Többfájlos módban dupla kattintással nyithatsz meg egy fájlt összehasonlításra.
+
 ## Több fájl egyszerre
 
 Ha egyszerre több PDF-et húzol be (vagy jelölsz ki megnyitáskor), az app többfájlos módba vált:
@@ -55,7 +63,8 @@ Ha a PDF már tömör, és egyik módszer sem kisebb az eredetinél, a mentés l
 
 - `PDFPres/PDFCompressor.swift`: maga a tömörítés
 - `PDFPres/CompressorModel.swift`: állapot, háttérben futó tömörítés, megnyitás és mentés
-- `PDFPres/ContentView.swift`: felület (ejtőzóna, csúszka, eredmény, előnézet)
+- `PDFPres/ContentView.swift`: felület (ejtőzóna, csúszka, eredmény)
+- `PDFPres/CompareView.swift`: előtte/utána összehasonlítás, összehangolt görgetés és nagyítás
 - `PDFPres/TargetSearch.swift`: célméret-keresés (közös az egy- és többfájlos módban)
 - `PDFPres/TargetSizeViews.swift`: célméret gombok és saját érték mező
 - `PDFPres/BatchModel.swift`, `PDFPres/BatchView.swift`: többfájlos mód

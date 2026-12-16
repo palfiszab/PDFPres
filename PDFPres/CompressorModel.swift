@@ -23,7 +23,11 @@ final class CompressorModel {
     private(set) var originalSize: Int64 = 0
     private(set) var pageCount = 0
     private(set) var phase: Phase = .empty
-    private(set) var preview: PDFDocument?
+    /// Az eredeti PDF az összehasonlításhoz.
+    private(set) var originalDocument: PDFDocument?
+    /// A legutóbbi tömörített eredmény; újratömörítés közben is látszik.
+    private(set) var resultDocument: PDFDocument?
+    private(set) var resultDocumentSize: Int64?
     private(set) var targetNote: TargetNote?
     private(set) var progressText: String?
     /// A legutóbb választott célméret (MB), a gomb kiemeléséhez.
@@ -70,7 +74,9 @@ final class CompressorModel {
         job?.cancel()
         generation += 1
         inputURL = nil
-        preview = nil
+        originalDocument = nil
+        resultDocument = nil
+        resultDocumentSize = nil
         phase = .empty
         progressText = nil
         targetNote = nil
@@ -87,7 +93,9 @@ final class CompressorModel {
         originalSize = PDFCompressor.fileSize(url) ?? 0
         let document = PDFDocument(url: url)
         pageCount = document?.pageCount ?? 0
-        preview = document
+        originalDocument = document
+        resultDocument = nil
+        resultDocumentSize = nil
         discardShownResult()
         targetNote = nil
         lastTargetMegabytes = nil
@@ -180,7 +188,8 @@ final class CompressorModel {
     private func show(_ result: CompressionResult) {
         let previous = shownResultURL
         phase = .done(result)
-        preview = PDFDocument(url: result.url)
+        resultDocument = PDFDocument(url: result.url)
+        resultDocumentSize = result.size
         shownResultURL = result.url
         if let previous, previous != result.url { PDFCompressor.removeTemporary(previous) }
     }
