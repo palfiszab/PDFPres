@@ -15,6 +15,7 @@ enum TargetSearch {
     static func run(
         input: URL,
         target: Int64,
+        grayscale: Bool = false,
         onStep: @MainActor (Int) -> Void = { _ in }
     ) async throws -> TargetSearchOutcome {
         var tried: [CompressionResult] = []
@@ -24,7 +25,10 @@ enum TargetSearch {
             try Task.checkCancellation()
             step += 1
             await onStep(step)
-            let result = try await PDFCompressor.compressInBackground(input: input, level: level)
+            let result = try await PDFCompressor.compressInBackground(
+                input: input,
+                settings: CompressionSettings(level: level, grayscale: grayscale)
+            )
             tried.append(result)
             try Task.checkCancellation()
             return result

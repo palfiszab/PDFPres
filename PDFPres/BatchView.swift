@@ -51,6 +51,10 @@ private struct BatchControlPanel: View {
                 .foregroundStyle(.secondary)
             }
 
+            Toggle("Fekete-fehér (szürkeárnyalatos)", isOn: grayscaleBinding)
+                .help("A színes képeket és szöveget szürkévé alakítja. Szkennelt dokumentumoknál sokat csökkent a méreten.")
+                .disabled(!PDFCompressor.isGrayscaleAvailable)
+
             Divider()
 
             VStack(alignment: .leading, spacing: 8) {
@@ -89,12 +93,21 @@ private struct BatchControlPanel: View {
         .padding(20)
     }
 
+    private var grayscaleBinding: Binding<Bool> {
+        Binding(get: { batch.grayscale }, set: { batch.grayscale = $0 })
+    }
+
     /// A csúszka mozgatása visszavált minőség szerinti módra.
     private var levelBinding: Binding<Double> {
         Binding(get: { batch.level }, set: { batch.setLevel($0) })
     }
 
     private var settingSummary: String {
+        let base = modeSummary
+        return batch.grayscale ? base + " · fekete-fehér" : base
+    }
+
+    private var modeSummary: String {
         switch batch.mode {
         case .quality:
             "Minőség szerint: JPEG \(Int(batch.settings.jpegQuality * 100))%, képek max. \(batch.settings.maxImagePixels) px"

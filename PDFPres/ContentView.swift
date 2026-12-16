@@ -116,6 +116,10 @@ private struct ControlPanel: View {
                     .monospacedDigit()
             }
 
+            Toggle("Fekete-fehér (szürkeárnyalatos)", isOn: $model.grayscale)
+                .help("A színes képeket és szöveget szürkévé alakítja. Szkennelt dokumentumoknál sokat csökkent a méreten.")
+                .disabled(!PDFCompressor.isGrayscaleAvailable)
+
             Divider()
 
             TargetSizeSection()

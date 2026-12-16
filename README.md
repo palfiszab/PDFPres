@@ -22,6 +22,10 @@ A projekt helyi aláírást használ (Sign to Run Locally), így fejlesztői fi�
 3. Vagy adj meg **célméretet**: kattints a 300 KB / 500 KB / 750 KB / 1 MB / 1,5 MB / 2 MB / 5 MB / 10 MB / 25 MB gombok egyikére, vagy írj be egy saját értéket. Az app megkeresi a legjobb minőséget, ami még belefér, és a csúszkát is oda állítja. Ha a cél nem érhető el, a legkisebb elérhető változatot mutatja, és ezt jelzi is.
 4. Mentsd el a ⌘S-sel vagy a **Mentés…** gombbal.
 
+## Fekete-fehér
+
+A **Fekete-fehér (szürkeárnyalatos)** kapcsoló a színes képeket és szöveget szürkévé alakítja, a macOS beépített „Gray Tone” szűrőjével, a tömörítéssel egy lépésben. Szkennelt dokumentumoknál ez sokat csökkent a méreten. Célméret-keresésnél is működik: ilyenkor a szürke változathoz keresi a legjobb minőséget.
+
 ## Előtte/utána összehasonlítás
 
 Az előnézet fölötti kapcsolóval válthatsz: **Tömörített**, **Eredeti** vagy **Egymás mellett**. Egymás melletti nézetben a két oldal együtt görget és nagyít, így ugyanazt a részletet látod mindkettőn. Nagyítás: ⌘+ / ⌘−, vagy csippentés a trackpaden. Visszaállítás teljes szélességre: ⌘0 vagy **Illesztés**.

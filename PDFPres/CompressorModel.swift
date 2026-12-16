@@ -49,7 +49,19 @@ final class CompressorModel {
     /// Az éppen megjelenített eredményfájl. Csak akkor töröljük, ha már nem látszik.
     private var shownResultURL: URL?
 
-    var settings: CompressionSettings { CompressionSettings(level: level) }
+    /// Fekete-fehér (szürkeárnyalatos) kimenet.
+    var grayscale = false {
+        didSet {
+            guard oldValue != grayscale, inputURL != nil else { return }
+            if let lastTargetMegabytes {
+                compress(toTargetMegabytes: lastTargetMegabytes)
+            } else {
+                scheduleCompression(immediately: true)
+            }
+        }
+    }
+
+    var settings: CompressionSettings { CompressionSettings(level: level, grayscale: grayscale) }
 
     var result: CompressionResult? {
         if case .done(let result) = phase { return result }
@@ -119,7 +131,7 @@ final class CompressorModel {
     private func scheduleCompression(immediately: Bool = false) {
         guard let inputURL else { return }
         let jobGeneration = startJob()
-        let level = level
+        let settings = settings
 
         job = Task { [weak self] in
             if !immediately {
@@ -130,7 +142,7 @@ final class CompressorModel {
 
             let outcome: Result<CompressionResult, Error>
             do {
-                outcome = .success(try await PDFCompressor.compressInBackground(input: inputURL, level: level))
+                outcome = .success(try await PDFCompressor.compressInBackground(input: inputURL, settings: settings))
             } catch {
                 outcome = .failure(error)
             }
@@ -153,13 +165,14 @@ final class CompressorModel {
     func compress(toTargetMegabytes megabytes: Double) {
         guard let inputURL, megabytes > 0 else { return }
         let target = TargetPresets.bytes(megabytes)
+        let grayscale = grayscale
         let jobGeneration = startJob()
         targetNote = nil
         lastTargetMegabytes = megabytes
 
         job = Task { [weak self] in
             do {
-                let outcome = try await TargetSearch.run(input: inputURL, target: target) { step in
+                let outcome = try await TargetSearch.run(input: inputURL, target: target, grayscale: grayscale) { step in
                     guard let self, self.isCurrent(jobGeneration) else { return }
                     self.progressText = "Célméret keresése… (\(step). lépés)"
                 }

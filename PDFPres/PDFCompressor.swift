@@ -6,6 +6,8 @@ import Quartz
 struct CompressionSettings: Equatable, Sendable {
     /// 0 = legkisebb fájl, 1 = legjobb minőség
     var level: Double
+    /// Szürkeárnyalatossá alakítás (fekete-fehér)
+    var grayscale = false
 
     /// JPEG minőség (0…1)
     var jpegQuality: Double { 0.10 + 0.80 * level }
@@ -94,7 +96,7 @@ enum PDFCompressor {
     /// Ugyanolyan szerkezetű szűrő, mint a macOS beépített „Reduce File Size” szűrője,
     /// csak a csúszkából számolt értékekkel.
     static func makeFilter(_ settings: CompressionSettings) -> QuartzFilter? {
-        let properties: [AnyHashable: Any] = [
+        var properties: [String: Any] = [
             "Domains": ["Applications": true, "Printing": true],
             "FilterType": 1,
             "Name": "PDF Prés",
@@ -113,7 +115,42 @@ enum PDFCompressor {
                 ],
             ],
         ]
+        if settings.grayscale {
+            guard let grayProperties = grayToneProperties() else { return nil }
+            // A szürkeárnyalatos szűrő színbeállításai + a mi képbeállításaink.
+            properties = merge(grayProperties, properties)
+        }
         return QuartzFilter(properties: properties) as QuartzFilter?
+    }
+
+    // MARK: - Szürkeárnyalat
+
+    /// A macOS beépített „Gray Tone” szűrője.
+    private static let grayToneURL = URL(fileURLWithPath: "/System/Library/Filters/Gray Tone.qfilter")
+
+    /// Elérhető-e a szürkeárnyalatos szűrő ezen a gépen.
+    static var isGrayscaleAvailable: Bool {
+        FileManager.default.fileExists(atPath: grayToneURL.path)
+    }
+
+    private static func grayToneProperties() -> [String: Any]? {
+        guard let filter = QuartzFilter(url: grayToneURL) as QuartzFilter?,
+              let properties = filter.properties() as? [String: Any]
+        else { return nil }
+        return properties
+    }
+
+    /// Mély összefésülés: a beágyazott szótárakat kulcsonként egyesíti, egyébként az overlay nyer.
+    private static func merge(_ base: [String: Any], _ overlay: [String: Any]) -> [String: Any] {
+        var result = base
+        for (key, value) in overlay {
+            if let overlayDict = value as? [String: Any], let baseDict = result[key] as? [String: Any] {
+                result[key] = merge(baseDict, overlayDict)
+            } else {
+                result[key] = value
+            }
+        }
+        return result
     }
 
     // MARK: - A) PDFKit újraírás
@@ -161,9 +198,9 @@ enum PDFCompressor {
     // MARK: - Segéd
 
     /// A tömörítést háttérszálon futtatja.
-    static func compressInBackground(input: URL, level: Double) async throws -> CompressionResult {
+    static func compressInBackground(input: URL, settings: CompressionSettings) async throws -> CompressionResult {
         try await Task.detached(priority: .userInitiated) {
-            try compress(input: input, settings: CompressionSettings(level: level))
+            try compress(input: input, settings: settings)
         }.value
     }
 

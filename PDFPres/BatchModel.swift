@@ -54,7 +54,9 @@ final class BatchModel {
         add(urls)
     }
 
-    var settings: CompressionSettings { CompressionSettings(level: level) }
+    var grayscale = false { didSet { markStale() } }
+
+    var settings: CompressionSettings { CompressionSettings(level: level, grayscale: grayscale) }
 
     var hasResults: Bool { items.contains { $0.result != nil } }
     var savableCount: Int { items.filter(\.isSavable).count }
@@ -125,6 +127,7 @@ final class BatchModel {
 
         let mode = mode
         let level = level
+        let grayscale = grayscale
         let target = TargetPresets.bytes(targetMegabytes)
 
         job = Task { [weak self] in
@@ -132,7 +135,7 @@ final class BatchModel {
             // Egyszerre egy fájl: így a gép többi része is használható marad.
             for item in self.items {
                 if Task.isCancelled || self.runID != currentRun { break }
-                await self.process(item.id, url: item.url, mode: mode, level: level, target: target)
+                await self.process(item.id, url: item.url, mode: mode, level: level, grayscale: grayscale, target: target)
             }
             if self.runID == currentRun { self.isRunning = false }
         }
@@ -148,19 +151,22 @@ final class BatchModel {
         }
     }
 
-    private func process(_ id: Item.ID, url: URL, mode: Mode, level: Double, target: Int64) async {
+    private func process(_ id: Item.ID, url: URL, mode: Mode, level: Double, grayscale: Bool, target: Int64) async {
         update(id, .working(nil))
         do {
             switch mode {
             case .quality:
-                let result = try await PDFCompressor.compressInBackground(input: url, level: level)
+                let result = try await PDFCompressor.compressInBackground(
+                    input: url,
+                    settings: CompressionSettings(level: level, grayscale: grayscale)
+                )
                 if Task.isCancelled {
                     PDFCompressor.removeTemporary(result.url)
                     throw CancellationError()
                 }
                 update(id, .done(result, reached: nil))
             case .target:
-                let outcome = try await TargetSearch.run(input: url, target: target) { [weak self] step in
+                let outcome = try await TargetSearch.run(input: url, target: target, grayscale: grayscale) { [weak self] step in
                     self?.update(id, .working("\(step). lépés"))
                 }
                 if Task.isCancelled {
