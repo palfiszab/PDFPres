@@ -219,7 +219,7 @@ final class CompressorModel {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.pdf]
         panel.canCreateDirectories = true
-        panel.nameFieldStringValue = inputURL.deletingPathExtension().lastPathComponent + " (tömörített).pdf"
+        panel.nameFieldStringValue = inputURL.deletingPathExtension().lastPathComponent + "_T.pdf"
         panel.directoryURL = inputURL.deletingLastPathComponent()
         guard panel.runModal() == .OK, let destination = panel.url else { return }
 

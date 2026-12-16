@@ -40,7 +40,7 @@ Ha egyszerre több PDF-et húzol be (vagy jelölsz ki megnyitáskor), az app tö
 
 1. Állítsd be a csúszkát (minőség szerint), vagy kattints egy célméret gombra (fájlonként legfeljebb ennyi). Mindig az számít, amelyiket utoljára használtad; az indítás gomb fölött látszik, mi van beállítva.
 2. Kattints a **Tömörítés indítása** gombra. A fájlok egymás után készülnek el, a táblázat mutatja az eredményt.
-3. A **Mind mentése…** gombbal válassz mappát. A fájlok „név (tömörített).pdf” néven kerülnek oda. Ami nem lett kisebb, azt kihagyja.
+3. A **Mind mentése…** gombbal válassz mappát. A fájlok „név_T.pdf” néven kerülnek oda (ha már létezik ilyen, akkor „név_2_T.pdf”). Ami nem lett kisebb, azt kihagyja.
 
 További PDF-eket bármikor behúzhatsz a listába. Dupla kattintással egy fájl egyfájlos módban nyílik meg finomhangolásra, a Delete billentyű pedig eltávolítja a kijelölteket.
 

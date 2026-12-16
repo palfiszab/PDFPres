@@ -210,7 +210,7 @@ final class BatchModel {
         var failures: [String] = []
         for item in items where item.isSavable {
             guard let result = item.result else { continue }
-            let baseName = item.url.deletingPathExtension().lastPathComponent + " (tömörített)"
+            let baseName = item.url.deletingPathExtension().lastPathComponent
             let destination = Self.uniqueURL(in: folder, baseName: baseName)
             do {
                 try FileManager.default.copyItem(at: result.url, to: destination)
@@ -238,12 +238,12 @@ final class BatchModel {
         }
     }
 
-    /// „név (tömörített).pdf”, ha foglalt, akkor „név (tömörített) 2.pdf” stb.
+    /// „név_T.pdf”; ha foglalt, akkor „név_2_T.pdf”, „név_3_T.pdf” stb., hogy mindig _T-re végződjön.
     private static func uniqueURL(in folder: URL, baseName: String) -> URL {
-        var candidate = folder.appendingPathComponent(baseName).appendingPathExtension("pdf")
+        var candidate = folder.appendingPathComponent("\(baseName)_T").appendingPathExtension("pdf")
         var counter = 2
         while FileManager.default.fileExists(atPath: candidate.path) {
-            candidate = folder.appendingPathComponent("\(baseName) \(counter)").appendingPathExtension("pdf")
+            candidate = folder.appendingPathComponent("\(baseName)_\(counter)_T").appendingPathExtension("pdf")
             counter += 1
         }
         return candidate
