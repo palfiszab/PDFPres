@@ -1,3 +1,4 @@
+import AppKit
 import PDFKit
 import SwiftUI
 
@@ -87,59 +88,92 @@ private struct ControlPanel: View {
     var body: some View {
         @Bindable var model = model
 
-        VStack(alignment: .leading, spacing: 20) {
-            fileInfo
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    fileInfo
+
+                    Divider()
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Tömörítés")
+                            .font(.headline)
+                        Slider(value: $model.level, in: 0...1) {
+                            EmptyView()
+                        } minimumValueLabel: {
+                            Image(systemName: "doc.zipper").help("Legkisebb fájl")
+                        } maximumValueLabel: {
+                            Image(systemName: "photo").help("Legjobb minőség")
+                        }
+                        HStack {
+                            Text("Kisebb fájl")
+                            Spacer()
+                            Text("Jobb minőség")
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                        Text("JPEG minőség \(Int(model.settings.jpegQuality * 100))% · képek legfeljebb \(model.settings.maxImagePixels) px")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+
+                    Toggle("Fekete-fehér (szürkeárnyalatos)", isOn: $model.grayscale)
+                        .help("A színes képeket és szöveget szürkévé alakítja. Szkennelt dokumentumoknál sokat csökkent a méreten.")
+                        .disabled(!PDFCompressor.isGrayscaleAvailable)
+
+                    Divider()
+
+                    TargetSizeSection()
+
+                    Divider()
+
+                    ResultView()
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Tömörítés")
-                    .font(.headline)
-                Slider(value: $model.level, in: 0...1) {
-                    EmptyView()
-                } minimumValueLabel: {
-                    Image(systemName: "doc.zipper").help("Legkisebb fájl")
-                } maximumValueLabel: {
-                    Image(systemName: "photo").help("Legjobb minőség")
-                }
-                HStack {
-                    Text("Kisebb fájl")
-                    Spacer()
-                    Text("Jobb minőség")
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-                Text("JPEG minőség \(Int(model.settings.jpegQuality * 100))% · képek legfeljebb \(model.settings.maxImagePixels) px")
+            VStack(alignment: .leading, spacing: 10) {
+                if let saved = model.lastSavedURL {
+                    HStack(spacing: 6) {
+                        Label("Mentve: \(saved.lastPathComponent)", systemImage: "checkmark.circle")
+                            .foregroundStyle(.green)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer()
+                        Button("Megjelenítés") {
+                            NSWorkspace.shared.activateFileViewerSelecting([saved])
+                        }
+                        .buttonStyle(.link)
+                    }
                     .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                }
+
+                Button {
+                    model.saveNextToOriginal()
+                } label: {
+                    Label("Mentés az eredeti mellé", systemImage: "square.and.arrow.down")
+                        .frame(maxWidth: .infinity)
+                }
+                .controlSize(.large)
+                .keyboardShortcut(.defaultAction)
+                .disabled(!model.canSave)
+                .help("„név_T.pdf” néven, az eredeti fájl mappájába (⇧⌘S)")
+
+                HStack {
+                    Button("Másik fájl…") { app.presentOpenPanel() }
+                        .help("Több fájl kijelölésekor a többfájlos módba vált.")
+                    Spacer()
+                    Button("Mentés másként…") { model.presentSavePanel() }
+                        .disabled(!model.canSave)
+                }
             }
-
-            Toggle("Fekete-fehér (szürkeárnyalatos)", isOn: $model.grayscale)
-                .help("A színes képeket és szöveget szürkévé alakítja. Szkennelt dokumentumoknál sokat csökkent a méreten.")
-                .disabled(!PDFCompressor.isGrayscaleAvailable)
-
-            Divider()
-
-            TargetSizeSection()
-
-            Divider()
-
-            ResultView()
-
-            Spacer()
-
-            HStack {
-                Button("Másik fájl…") { app.presentOpenPanel() }
-                    .help("Több fájl kijelölésekor a többfájlos módba vált.")
-                Spacer()
-                Button("Mentés…") { model.presentSavePanel() }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!model.canSave)
-            }
+            .padding(20)
         }
-        .padding(20)
     }
 
     private var fileInfo: some View {

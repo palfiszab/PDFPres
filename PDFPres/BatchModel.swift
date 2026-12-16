@@ -122,6 +122,7 @@ final class BatchModel {
         }
         isRunning = true
         isStale = false
+        saveMessage = nil
         runID += 1
         let currentRun = runID
 
@@ -193,6 +194,15 @@ final class BatchModel {
 
     // MARK: - Mentés
 
+    /// A legutóbbi mentés eredménye, a panelen megjelenítve.
+    private(set) var saveMessage: String?
+
+    /// Mindegyik fájlt a saját eredetije mellé menti, „név_T.pdf” néven.
+    func saveAllNextToOriginals() {
+        guard !isRunning, savableCount > 0 else { return }
+        save(into: nil)
+    }
+
     /// Mappát kér, és oda menti az összes kisebbre sikerült fájlt.
     func presentSaveAllPanel() {
         guard !isRunning, savableCount > 0 else { return }
@@ -205,13 +215,16 @@ final class BatchModel {
         panel.message = "Válaszd ki, hová mentsem a tömörített PDF-eket."
         panel.directoryURL = items.first?.url.deletingLastPathComponent()
         guard panel.runModal() == .OK, let folder = panel.url else { return }
+        save(into: folder)
+    }
 
+    /// `folder == nil`: mindegyik az eredetije mellé kerül.
+    private func save(into folder: URL?) {
         var saved: [URL] = []
         var failures: [String] = []
         for item in items where item.isSavable {
             guard let result = item.result else { continue }
-            let baseName = item.url.deletingPathExtension().lastPathComponent
-            let destination = Self.uniqueURL(in: folder, baseName: baseName)
+            let destination = OutputNaming.uniqueURL(for: item.url, in: folder)
             do {
                 try FileManager.default.copyItem(at: result.url, to: destination)
                 saved.append(destination)
@@ -220,33 +233,23 @@ final class BatchModel {
             }
         }
 
-        if !saved.isEmpty {
+        let skipped = items.count - savableCount
+        var message = "\(saved.count) fájl mentve" + (folder == nil ? " az eredetik mellé" : "")
+        if skipped > 0 {
+            message += ", \(skipped) kihagyva (nem lett kisebb vagy hiba)"
+        }
+        saveMessage = message
+
+        if folder != nil, !saved.isEmpty {
             NSWorkspace.shared.activateFileViewerSelecting(saved)
         }
 
-        let skipped = items.count - savableCount
-        if !failures.isEmpty || skipped > 0 {
+        if !failures.isEmpty {
             let alert = NSAlert()
-            alert.messageText = "\(saved.count) fájl mentve"
-            var lines: [String] = []
-            if skipped > 0 {
-                lines.append("\(skipped) fájlt nem mentettem, mert nem lett kisebb, vagy hiba történt.")
-            }
-            lines.append(contentsOf: failures)
-            alert.informativeText = lines.joined(separator: "\n")
+            alert.messageText = "\(failures.count) fájlt nem sikerült menteni"
+            alert.informativeText = failures.joined(separator: "\n")
             alert.runModal()
         }
-    }
-
-    /// „név_T.pdf”; ha foglalt, akkor „név_2_T.pdf”, „név_3_T.pdf” stb., hogy mindig _T-re végződjön.
-    private static func uniqueURL(in folder: URL, baseName: String) -> URL {
-        var candidate = folder.appendingPathComponent("\(baseName)_T").appendingPathExtension("pdf")
-        var counter = 2
-        while FileManager.default.fileExists(atPath: candidate.path) {
-            candidate = folder.appendingPathComponent("\(baseName)_\(counter)_T").appendingPathExtension("pdf")
-            counter += 1
-        }
-        return candidate
     }
 
     func discardResults() {

@@ -53,6 +53,14 @@ final class AppModel {
         return single.canSave
     }
 
+    func saveNextToOriginal() {
+        if let batch {
+            batch.saveAllNextToOriginals()
+        } else {
+            single.saveNextToOriginal()
+        }
+    }
+
     func save() {
         if let batch {
             batch.presentSaveAllPanel()

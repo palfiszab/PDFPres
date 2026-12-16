@@ -20,77 +20,101 @@ private struct BatchControlPanel: View {
     @Environment(BatchModel.self) private var batch
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("\(batch.items.count) PDF")
-                    .font(.headline)
-                Text("Összesen \(batch.totalOriginal.formatted(.byteCount(style: .file)))")
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(batch.items.count) PDF")
+                            .font(.headline)
+                        Text("Összesen \(batch.totalOriginal.formatted(.byteCount(style: .file)))")
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+
+                    Divider()
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Tömörítés")
+                            .font(.headline)
+                        Slider(value: levelBinding, in: 0...1) {
+                            EmptyView()
+                        } minimumValueLabel: {
+                            Image(systemName: "doc.zipper").help("Legkisebb fájl")
+                        } maximumValueLabel: {
+                            Image(systemName: "photo").help("Legjobb minőség")
+                        }
+                        .opacity(batch.mode == .quality ? 1 : 0.5)
+                        HStack {
+                            Text("Kisebb fájl")
+                            Spacer()
+                            Text("Jobb minőség")
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
+
+                    Toggle("Fekete-fehér (szürkeárnyalatos)", isOn: grayscaleBinding)
+                        .help("A színes képeket és szöveget szürkévé alakítja. Szkennelt dokumentumoknál sokat csökkent a méreten.")
+                        .disabled(!PDFCompressor.isGrayscaleAvailable)
+
+                    Divider()
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Célméret fájlonként")
+                            .font(.headline)
+                        TargetPresetGrid(
+                            selected: batch.mode == .target ? batch.targetMegabytes : nil,
+                            action: { megabytes in batch.setTarget(megabytes) }
+                        )
+                        CustomTargetField(buttonTitle: "Beállít", action: { megabytes in
+                            batch.setTarget(megabytes)
+                        })
+                    }
+
+                    Divider()
+
+                    Label(settingSummary, systemImage: batch.mode == .quality ? "slider.horizontal.3" : "target")
+                        .font(.callout)
+                        .monospacedDigit()
+
+                    runSection
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Tömörítés")
-                    .font(.headline)
-                Slider(value: levelBinding, in: 0...1) {
-                    EmptyView()
-                } minimumValueLabel: {
-                    Image(systemName: "doc.zipper").help("Legkisebb fájl")
-                } maximumValueLabel: {
-                    Image(systemName: "photo").help("Legjobb minőség")
+            VStack(alignment: .leading, spacing: 10) {
+                if let message = batch.saveMessage {
+                    Label(message, systemImage: "checkmark.circle")
+                        .font(.caption)
+                        .foregroundStyle(.green)
                 }
-                .opacity(batch.mode == .quality ? 1 : 0.5)
+
+                Button {
+                    batch.saveAllNextToOriginals()
+                } label: {
+                    Label("Mentés az eredetik mellé", systemImage: "square.and.arrow.down")
+                        .frame(maxWidth: .infinity)
+                }
+                .controlSize(.large)
+                .keyboardShortcut(.defaultAction)
+                .disabled(!app.canSave)
+                .help("Mindegyik „név_T.pdf” néven a saját eredetije mellé kerül (⇧⌘S)")
+
                 HStack {
-                    Text("Kisebb fájl")
+                    Button("Vissza") { app.closeBatch() }
+                        .help("Lista bezárása")
+                    Button("Hozzáadás…") { app.presentOpenPanel() }
+                        .disabled(batch.isRunning)
                     Spacer()
-                    Text("Jobb minőség")
+                    Button("Mentés mappába…") { batch.presentSaveAllPanel() }
+                        .disabled(!app.canSave)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
             }
-
-            Toggle("Fekete-fehér (szürkeárnyalatos)", isOn: grayscaleBinding)
-                .help("A színes képeket és szöveget szürkévé alakítja. Szkennelt dokumentumoknál sokat csökkent a méreten.")
-                .disabled(!PDFCompressor.isGrayscaleAvailable)
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Célméret fájlonként")
-                    .font(.headline)
-                TargetPresetGrid(
-                    selected: batch.mode == .target ? batch.targetMegabytes : nil,
-                    action: { megabytes in batch.setTarget(megabytes) }
-                )
-                CustomTargetField(buttonTitle: "Beállít", action: { megabytes in
-                    batch.setTarget(megabytes)
-                })
-            }
-
-            Divider()
-
-            Label(settingSummary, systemImage: batch.mode == .quality ? "slider.horizontal.3" : "target")
-                .font(.callout)
-                .monospacedDigit()
-
-            runSection
-
-            Spacer()
-
-            HStack {
-                Button("Vissza") { app.closeBatch() }
-                    .help("Lista bezárása")
-                Button("Hozzáadás…") { app.presentOpenPanel() }
-                    .disabled(batch.isRunning)
-                Spacer()
-                Button("Mind mentése…") { batch.presentSaveAllPanel() }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!app.canSave)
-            }
+            .padding(20)
         }
-        .padding(20)
     }
 
     private var grayscaleBinding: Binding<Bool> {

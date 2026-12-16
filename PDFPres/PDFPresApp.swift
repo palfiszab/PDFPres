@@ -19,9 +19,14 @@ struct PDFPresApp: App {
                     .keyboardShortcut("o")
             }
             CommandGroup(replacing: .saveItem) {
-                Button(app.batch == nil ? "Mentés…" : "Mind mentése…") { app.save() }
+                Button(app.batch == nil ? "Mentés másként…" : "Mentés mappába…") { app.save() }
                     .keyboardShortcut("s")
                     .disabled(!app.canSave)
+                Button(app.batch == nil ? "Mentés az eredeti mellé" : "Mentés az eredetik mellé") {
+                    app.saveNextToOriginal()
+                }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .disabled(!app.canSave)
             }
         }
     }

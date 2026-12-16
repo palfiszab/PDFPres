@@ -102,6 +102,7 @@ final class CompressorModel {
             return
         }
         inputURL = url
+        lastSavedURL = nil
         originalSize = PDFCompressor.fileSize(url) ?? 0
         let document = PDFDocument(url: url)
         pageCount = document?.pageCount ?? 0
@@ -199,6 +200,7 @@ final class CompressorModel {
     // MARK: - Eredmény kezelése
 
     private func show(_ result: CompressionResult) {
+        lastSavedURL = nil
         let previous = shownResultURL
         phase = .done(result)
         resultDocument = PDFDocument(url: result.url)
@@ -213,6 +215,23 @@ final class CompressorModel {
     }
 
     // MARK: - Mentés
+
+    /// A legutóbb mentett fájl, a visszajelzéshez.
+    private(set) var lastSavedURL: URL?
+
+    /// Mentés egy lépésben az eredeti mellé, „név_T.pdf” néven.
+    func saveNextToOriginal() {
+        guard canSave, let result, let inputURL else { return }
+        let destination = OutputNaming.uniqueURL(for: inputURL)
+        do {
+            try FileManager.default.copyItem(at: result.url, to: destination)
+            lastSavedURL = destination
+        } catch {
+            let alert = NSAlert(error: error)
+            alert.messageText = "Nem sikerült menteni"
+            alert.runModal()
+        }
+    }
 
     func presentSavePanel() {
         guard canSave, let result, let inputURL else { return }
@@ -230,6 +249,7 @@ final class CompressorModel {
             } else {
                 try fileManager.copyItem(at: result.url, to: destination)
             }
+            lastSavedURL = destination
             NSWorkspace.shared.activateFileViewerSelecting([destination])
         } catch {
             let alert = NSAlert(error: error)
