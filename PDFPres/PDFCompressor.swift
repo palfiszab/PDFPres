@@ -60,7 +60,10 @@ enum PDFCompressor {
         let originalSize = fileSize(input) ?? .max
         var candidates: [CompressionResult] = []
 
-        if writeKeepingStructure(document, to: structuredURL, filter: filter),
+        // Színátalakító (szürkeárnyalatos) szűrővel a PDFKit kiírása összeomolhat,
+        // ezért akkor csak az oldalankénti újrarajzolást használjuk.
+        if !settings.grayscale,
+           writeKeepingStructure(document, to: structuredURL, filter: filter),
            let size = fileSize(structuredURL) {
             candidates.append(CompressionResult(url: structuredURL, size: size, keepsStructure: true))
         }
@@ -96,7 +99,7 @@ enum PDFCompressor {
     /// Ugyanolyan szerkezetű szűrő, mint a macOS beépített „Reduce File Size” szűrője,
     /// csak a csúszkából számolt értékekkel.
     static func makeFilter(_ settings: CompressionSettings) -> QuartzFilter? {
-        var properties: [String: Any] = [
+        let properties: [String: Any] = [
             "Domains": ["Applications": true, "Printing": true],
             "FilterType": 1,
             "Name": "PDF Prés",
@@ -116,9 +119,7 @@ enum PDFCompressor {
             ],
         ]
         if settings.grayscale {
-            guard let grayProperties = grayToneProperties() else { return nil }
-            // A szürkeárnyalatos szűrő színbeállításai + a mi képbeállításaink.
-            properties = merge(grayProperties, properties)
+            return makeGrayFilter(imageProperties: properties)
         }
         return QuartzFilter(properties: properties) as QuartzFilter?
     }
@@ -133,11 +134,28 @@ enum PDFCompressor {
         FileManager.default.fileExists(atPath: grayToneURL.path)
     }
 
-    private static func grayToneProperties() -> [String: Any]? {
-        guard let filter = QuartzFilter(url: grayToneURL) as QuartzFilter?,
-              let properties = filter.properties() as? [String: Any]
+    /// A beépített Gray Tone szűrőfájlt sima adatként olvassuk be, hozzáfésüljük a
+    /// képbeállításainkat, és az eredményt ideiglenes szűrőfájlból töltjük be.
+    private static func makeGrayFilter(imageProperties: [String: Any]) -> QuartzFilter? {
+        guard let data = try? Data(contentsOf: grayToneURL),
+              let grayProperties = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
         else { return nil }
-        return properties
+
+        var merged = merge(grayProperties, imageProperties)
+        merged["Name"] = "PDF Prés (szürke)"
+
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PDFPres", isDirectory: true)
+        let filterURL = dir.appendingPathComponent(UUID().uuidString + ".qfilter")
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let output = try PropertyListSerialization.data(fromPropertyList: merged, format: .xml, options: 0)
+            try output.write(to: filterURL)
+        } catch {
+            return nil
+        }
+        // A fájl az ideiglenes mappában marad; kilépéskor törlődik.
+        return QuartzFilter(url: filterURL) as QuartzFilter?
     }
 
     /// Mély összefésülés: a beágyazott szótárakat kulcsonként egyesíti, egyébként az overlay nyer.

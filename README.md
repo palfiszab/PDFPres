@@ -24,7 +24,7 @@ A projekt helyi aláírást használ (Sign to Run Locally), így fejlesztői fi�
 
 ## Fekete-fehér
 
-A **Fekete-fehér (szürkeárnyalatos)** kapcsoló a színes képeket és szöveget szürkévé alakítja, a macOS beépített „Gray Tone” szűrőjével, a tömörítéssel egy lépésben. Szkennelt dokumentumoknál ez sokat csökkent a méreten. Célméret-keresésnél is működik: ilyenkor a szürke változathoz keresi a legjobb minőséget.
+A **Fekete-fehér (szürkeárnyalatos)** kapcsoló a színes képeket és szöveget szürkévé alakítja, a macOS beépített „Gray Tone” szűrőjével, a tömörítéssel egy lépésben. Ilyenkor az app oldalanként rajzolja újra a PDF-et, ezért a linkek és könyvjelzők nem maradnak meg. Szkennelt dokumentumoknál ez sokat csökkent a méreten. Célméret-keresésnél is működik: ilyenkor a szürke változathoz keresi a legjobb minőséget.
 
 ## Előtte/utána összehasonlítás
 
